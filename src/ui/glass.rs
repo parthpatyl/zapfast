@@ -18,7 +18,7 @@ use eframe::glow::{self, HasContext};
 /// How much smaller the blurred copy is than the region.
 const DOWNSCALE: i32 = 2;
 /// Horizontal and vertical passes over the small copy. Each widens the blur.
-const PASSES: usize = 1;
+const PASSES: usize = 3;
 /// How much more saturated the blur is than what it covers, as glass that
 /// gathers the colours behind it.
 const SATURATION: f32 = 1.3;

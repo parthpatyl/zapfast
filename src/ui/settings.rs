@@ -430,7 +430,7 @@ fn sections(app: &App) -> Vec<Section> {
         translated(locale, "App icon"),
         translated(
             locale,
-            "Place .png, .webp, or .jpg icons in the icons folder. Restart ZapFast to update the taskbar icon.",
+            "Choose a personal .ico, .svg, .png, .webp, or .jpg icon for the window, tray, and Start Menu.",
         ),
         app_icon_picker,
     );
@@ -1356,17 +1356,30 @@ fn app_icon_picker(ui: &mut egui::Ui, app: &mut App) {
                 }
             });
         theme::reveal_focus(&response.response);
-        if theme::soft_button(
-            ui,
-            &palette,
-            Some(Icon::ExternalLink),
-            &crate::i18n::gettext(app.locale, "Open icons folder"),
-            false,
-        )
-        .clicked()
-        {
-            app.actions.push(Action::OpenIconsFolder);
-        }
+        ui.horizontal(|ui| {
+            if theme::soft_button(
+                ui,
+                &palette,
+                Some(Icon::Image),
+                &crate::i18n::gettext(app.locale, "Choose icon…"),
+                false,
+            )
+            .clicked()
+            {
+                app.actions.push(Action::PickAppIcon);
+            }
+            if theme::soft_button(
+                ui,
+                &palette,
+                Some(Icon::ExternalLink),
+                &crate::i18n::gettext(app.locale, "Open icons folder"),
+                false,
+            )
+            .clicked()
+            {
+                app.actions.push(Action::OpenIconsFolder);
+            }
+        });
     });
 }
 

@@ -119,7 +119,7 @@ impl AppDirs {
         fonts
     }
 
-    /// Directory holding user-installed personal app icons (`.png`, `.webp`, `.jpg`).
+    /// Directory holding user-installed personal app icons (`.ico`, `.svg`, `.png`, `.webp`, `.jpg`).
     pub fn icons_dir(&self) -> PathBuf {
         self.config.join("icons")
     }
@@ -135,7 +135,9 @@ impl AppDirs {
             .filter_map(|entry| {
                 let name = entry.file_name().into_string().ok()?;
                 let lower = name.to_ascii_lowercase();
-                (lower.ends_with(".png")
+                (lower.ends_with(".ico")
+                    || lower.ends_with(".svg")
+                    || lower.ends_with(".png")
                     || lower.ends_with(".webp")
                     || lower.ends_with(".jpg")
                     || lower.ends_with(".jpeg"))

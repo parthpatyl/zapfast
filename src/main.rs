@@ -488,6 +488,10 @@ fn run() -> eframe::Result<()> {
                     &app.dirs.icons_dir(),
                     app.settings.app_icon.as_deref(),
                 );
+                zapfast::util::register_windows_shell_identity(
+                    &app.dirs.icons_dir(),
+                    app.settings.app_icon.as_deref(),
+                );
             });
             eframe::run_native(
                 "ZapFast",
@@ -905,12 +909,7 @@ fn app_icon() -> egui::IconData {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        const SIZE: usize = 128;
-        egui::IconData {
-            rgba: zapfast::util::app_icon_rgba(SIZE),
-            width: SIZE as u32,
-            height: SIZE as u32,
-        }
+        zapfast::util::app_icon_data()
     }
 }
 

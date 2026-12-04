@@ -71,6 +71,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             .rect_filled(ui.available_rect_before_wrap(), 0.0, app.palette.surface);
     } else {
         wallpaper::paint(ui, &app.wallpaper());
+        if app.palette.vibrant() && app.account().settings.wallpaper_image.is_none() {
+            ambient_glass_glow(ui, &app.palette);
+        }
     }
     // On a vibrant window the messages scroll on under the header, as in
     // Messages: the header and any banner go on a layer above them.
@@ -409,6 +412,35 @@ fn glass_button(palette: &Palette, button: Rect) -> egui::Shape {
         Rect::from_center_size(button.center(), Vec2::splat(BUTTON_GLASS)),
         BUTTON_GLASS / 2.0,
     )
+}
+
+/// Subtle layered ambient glow behind vibrant AMOLED/glass chats so frosted
+/// glass headers, pills, and translucent bubbles have depth even without a
+/// wallpaper image (completely flicker-free).
+fn ambient_glass_glow(ui: &egui::Ui, palette: &Palette) {
+    let rect = ui.available_rect_before_wrap();
+    let painter = ui.painter();
+    let top_center = pos2(
+        rect.left() + rect.width() * 0.25,
+        rect.top() + rect.height() * 0.22,
+    );
+    let bottom_center = pos2(
+        rect.left() + rect.width() * 0.78,
+        rect.top() + rect.height() * 0.75,
+    );
+    let radius = rect.width().max(rect.height()) * 0.45;
+    for (step, alpha) in [(1.0, 0.025), (0.68, 0.03), (0.38, 0.035)] {
+        painter.circle_filled(
+            top_center,
+            radius * step,
+            palette.accent.gamma_multiply(alpha),
+        );
+        painter.circle_filled(
+            bottom_center,
+            radius * 0.85 * step,
+            palette.text.gamma_multiply(alpha * 0.8),
+        );
+    }
 }
 
 /// Glass under a vibrant header's name or one of its buttons: the veil

@@ -894,8 +894,26 @@ const SMALL_MARK: &[u8] = include_bytes!("../packaging/icons/zapfast-small.svg")
 const SMALL_BELOW: usize = 40;
 
 static CUSTOM_APP_ICON: std::sync::Mutex<Option<image::RgbaImage>> = std::sync::Mutex::new(None);
+static PICKED_APP_ICON: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// Loads a user-selected personal app icon from `icons_dir/choice` (`.png`, `.webp`, `.jpg`).
+/// Stores a newly picked personal app icon filename from a background file dialog.
+pub fn set_picked_app_icon(name: String) {
+    let mut guard = PICKED_APP_ICON
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    *guard = Some(name);
+}
+
+/// Takes any pending personal app icon filename chosen via the file picker.
+pub fn take_picked_app_icon() -> Option<String> {
+    PICKED_APP_ICON
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .take()
+}
+
+/// Loads a user-selected personal app icon from `icons_dir/choice`
+/// (`.ico`, `.svg`, `.png`, `.webp`, `.jpg`).
 pub fn configure_app_icon(icons_dir: &std::path::Path, choice: Option<&str>) {
     let loaded = choice
         .filter(|name| {
@@ -908,14 +926,147 @@ pub fn configure_app_icon(icons_dir: &std::path::Path, choice: Option<&str>) {
         .and_then(|name| {
             let path = icons_dir.join(name);
             let bytes = std::fs::read(&path).ok()?;
-            image::load_from_memory(&bytes)
-                .ok()
-                .map(|img| img.to_rgba8())
+            if name.to_ascii_lowercase().ends_with(".svg") {
+                let rgba = render_mark(&bytes, 256)?;
+                image::RgbaImage::from_raw(256, 256, rgba)
+            } else {
+                image::load_from_memory(&bytes)
+                    .ok()
+                    .map(|img| img.to_rgba8())
+            }
         });
     let mut guard = CUSTOM_APP_ICON
         .lock()
         .unwrap_or_else(|poison| poison.into_inner());
     *guard = loaded;
+}
+
+/// Returns `egui::IconData` for the window/taskbar icon at `128x128`.
+pub fn app_icon_data() -> egui::IconData {
+    const SIZE: usize = 128;
+    egui::IconData {
+        rgba: app_icon_rgba(SIZE),
+        width: SIZE as u32,
+        height: SIZE as u32,
+    }
+}
+
+/// Ensures Windows registers this process's `AppUserModelID` and a Start Menu
+/// shortcut (`ZapFast.lnk`) so standalone `zapfast.exe` builds can be pinned
+/// to the Start Menu and Taskbar and reflect any personal app icon.
+pub fn register_windows_shell_identity(icons_dir: &std::path::Path, choice: Option<&str>) {
+    #[cfg(windows)]
+    windows_shell::register(icons_dir, choice);
+    #[cfg(not(windows))]
+    let _ = (icons_dir, choice);
+}
+
+#[cfg(windows)]
+mod windows_shell {
+    use std::path::{Path, PathBuf};
+
+    use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
+    use windows::Win32::System::Com::{
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+        CoUninitialize, IPersistFile,
+    };
+    use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, PROPERTYKEY};
+    use windows::Win32::UI::Shell::{
+        IShellLinkW, SetCurrentProcessExplicitAppUserModelID, ShellLink,
+    };
+    use windows::core::{GUID, Interface, PCWSTR, w};
+
+    const APP_USER_MODEL_ID: PCWSTR = w!("me.paolino.zapfast");
+    const PKEY_APPUSERMODEL_ID: PROPERTYKEY = PROPERTYKEY {
+        fmtid: GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3),
+        pid: 5,
+    };
+
+    fn to_wide(path: &Path) -> Vec<u16> {
+        use std::os::windows::ffi::OsStrExt;
+        path.as_os_str().encode_wide().chain([0]).collect()
+    }
+
+    fn ico_for_shortcut(icons_dir: &Path, choice: Option<&str>) -> Option<PathBuf> {
+        let name = choice.filter(|n| {
+            !n.is_empty()
+                && !n.contains(['/', '\\', '\0'])
+                && *n != "."
+                && *n != ".."
+                && Path::new(n).file_name() == Some(std::ffi::OsStr::new(n))
+        })?;
+        let src = icons_dir.join(name);
+        if !src.is_file() {
+            return None;
+        }
+        if name.to_ascii_lowercase().ends_with(".ico") {
+            return Some(src);
+        }
+        let cache_dir = icons_dir.join(".cache");
+        let _ = std::fs::create_dir_all(&cache_dir);
+        let stem = Path::new(name)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("custom");
+        let out = cache_dir.join(format!("{stem}.ico"));
+        let rgba = super::app_icon_rgba(256);
+        let img = image::RgbaImage::from_raw(256, 256, rgba)?;
+        image::DynamicImage::ImageRgba8(img)
+            .save_with_format(&out, image::ImageFormat::Ico)
+            .ok()?;
+        Some(out)
+    }
+
+    pub fn register(icons_dir: &Path, choice: Option<&str>) {
+        // SAFETY: static NUL-terminated UTF-16 AppUserModelID string.
+        let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID) };
+
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let Some(appdata) = std::env::var_os("APPDATA") else {
+            return;
+        };
+        let programs = PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs");
+        if std::fs::create_dir_all(&programs).is_err() {
+            return;
+        }
+        let lnk = programs.join("ZapFast.lnk");
+        let icon = ico_for_shortcut(icons_dir, choice);
+        let icon_target = icon.as_deref().unwrap_or(&exe);
+
+        // SAFETY: standard COM initialization + IShellLinkW creation on current thread.
+        unsafe {
+            let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let uninit = hr.is_ok();
+            let result: windows::core::Result<()> = (|| {
+                let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+                let exe_w = to_wide(&exe);
+                link.SetPath(PCWSTR(exe_w.as_ptr()))?;
+                if let Some(dir) = exe.parent() {
+                    let dir_w = to_wide(dir);
+                    link.SetWorkingDirectory(PCWSTR(dir_w.as_ptr()))?;
+                }
+                link.SetDescription(w!("ZapFast"))?;
+                let icon_w = to_wide(icon_target);
+                link.SetIconLocation(PCWSTR(icon_w.as_ptr()), 0)?;
+                let store: IPropertyStore = link.cast()?;
+                let prop = PROPVARIANT::from("me.paolino.zapfast");
+                store.SetValue(&PKEY_APPUSERMODEL_ID, &prop)?;
+                store.Commit()?;
+                let file: IPersistFile = link.cast()?;
+                let lnk_w = to_wide(&lnk);
+                file.Save(PCWSTR(lnk_w.as_ptr()), true)?;
+                Ok(())
+            })();
+            if let Err(err) = result {
+                log::warn!("failed to register Windows Start Menu shortcut: {err}");
+            }
+            if uninit {
+                CoUninitialize();
+            }
+        }
+    }
 }
 
 /// Rasterizes the logo (or the configured personal icon) to straight-alpha RGBA.

@@ -3332,6 +3332,8 @@ pub enum Action {
     OpenEmojiFolder,
     /// Chooses a personal app icon from `config/icons/` (`None` = default ZapFast icon).
     SetAppIcon(Option<String>),
+    /// Opens a file picker to copy a personal app icon into `config/icons/` and activate it.
+    PickAppIcon,
     /// Opens the `config/icons/` folder for personal app icons.
     OpenIconsFolder,
     /// Windows and Linux: draws ZapFast's own title bar and window buttons

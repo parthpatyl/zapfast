@@ -1528,7 +1528,14 @@ pub fn bubble_shape(
             _ => fill,
         };
         let outline = messages_balloon(rect, tail, MESSAGES_SCALE);
-        return egui::Shape::mesh(fill_outline(&outline, color, 1.0 / pixels_per_point));
+        let mesh = egui::Shape::mesh(fill_outline(&outline, color, 1.0 / pixels_per_point));
+        if palette.vibrant() {
+            return egui::Shape::Vec(vec![
+                mesh,
+                egui::Shape::closed_line(outline, palette.glass_edge()),
+            ]);
+        }
+        return mesh;
     }
     let corners = bubble_corners(tail);
     let shadow = palette.bubble_shadow();

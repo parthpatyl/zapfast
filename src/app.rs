@@ -7380,6 +7380,9 @@ impl App {
             self.apply(action, ctx);
             self.active = previous;
         }
+        if let Some(name) = crate::util::take_picked_app_icon() {
+            self.actions.push(Action::SetAppIcon(Some(name)));
+        }
         let mut actions = std::mem::take(&mut self.actions);
         while !actions.is_empty() {
             for action in actions.drain(..) {
@@ -9728,6 +9731,41 @@ impl App {
                 self.settings.app_icon = choice.clone();
                 self.mark_settings_dirty();
                 crate::util::configure_app_icon(&self.dirs.icons_dir(), choice.as_deref());
+                crate::util::register_windows_shell_identity(
+                    &self.dirs.icons_dir(),
+                    choice.as_deref(),
+                );
+                ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(Arc::new(
+                    crate::util::app_icon_data(),
+                ))));
+                if let Some(tray) = &mut self.tray {
+                    let count = self.unread_chat_count_everywhere();
+                    let (icon, template) = crate::util::tray_icons(count);
+                    tray.set_icon(icon, Some(template));
+                }
+            }
+            Action::PickAppIcon => {
+                let icons_dir = self.dirs.icons_dir();
+                let waker = self.waker.clone();
+                std::thread::spawn(move || {
+                    let Some(src) = rfd::FileDialog::new()
+                        .set_title("Choose app icon")
+                        .add_filter("Icons", &["ico", "svg", "png", "webp", "jpg", "jpeg"])
+                        .pick_file()
+                    else {
+                        return;
+                    };
+                    let Some(name) = src.file_name().and_then(|s| s.to_str()).map(str::to_owned)
+                    else {
+                        return;
+                    };
+                    if std::fs::create_dir_all(&icons_dir).is_ok()
+                        && std::fs::copy(&src, icons_dir.join(&name)).is_ok()
+                    {
+                        crate::util::set_picked_app_icon(name);
+                        waker.wake();
+                    }
+                });
             }
             Action::OpenIconsFolder => {
                 let directory = self.dirs.icons_dir();

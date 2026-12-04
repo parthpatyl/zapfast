@@ -579,7 +579,11 @@ fn macos_header(app: &mut App, ui: &mut egui::Ui) {
 }
 
 /// Maps a labelled media or call summary to a compact chat-list icon and optional colour override.
-fn preview_icon(summary: &str, danger: egui::Color32) -> Option<(Icon, Option<egui::Color32>)> {
+fn preview_icon(
+    summary: &str,
+    from_me: bool,
+    danger: egui::Color32,
+) -> Option<(Icon, Option<egui::Color32>)> {
     let prefix = summary
         .split_once(": ")
         .map(|(head, _)| head)
@@ -593,7 +597,14 @@ fn preview_icon(summary: &str, danger: egui::Color32) -> Option<(Icon, Option<eg
         "Sticker" | "Sticker pack" => Some((Icon::Sticker, None)),
         "Missed voice call" => Some((Icon::PhoneMissed, Some(danger))),
         "Missed video call" => Some((Icon::Video, Some(danger))),
-        "Voice call" => Some((Icon::Phone, None)),
+        "Voice call" => Some((
+            if from_me {
+                Icon::PhoneOutgoing
+            } else {
+                Icon::PhoneIncoming
+            },
+            None,
+        )),
         "Video call" => Some((Icon::Video, None)),
         _ => None,
     }
@@ -1751,7 +1762,8 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
                 x += width;
             }
             if last.labelled
-                && let Some((icon, tint)) = preview_icon(&last.summary, palette.danger)
+                && let Some((icon, tint)) =
+                    preview_icon(&last.summary, last.from_me, palette.danger)
             {
                 let icon_rect =
                     Rect::from_center_size(pos2(x + 7.0, line_y + 8.0), Vec2::splat(14.0));
