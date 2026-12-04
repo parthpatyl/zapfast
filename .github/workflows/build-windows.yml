@@ -50,8 +50,9 @@ jobs:
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           if (-not (Test-Path $iscc)) { choco install innosetup -y; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          & $iscc /Q "/DVersion=$version" /DArch=x86_64 "/DBinary=target\x86_64-pc-windows-msvc\release\zapfast.exe" "/DOutputDir=dist" packaging\windows\zapfast.iss
+          $binary = (Resolve-Path "target\x86_64-pc-windows-msvc\release\zapfast.exe").Path
+          $outDir = (New-Item -ItemType Directory -Force -Path dist).FullName
+          & $iscc /Q "/DVersion=$version" /DArch=x86_64 "/DBinary=$binary" "/DOutputDir=$outDir" packaging\windows\zapfast.iss
       - name: Upload zapfast.exe and installer
         uses: actions/upload-artifact@v7
         with:
