@@ -423,6 +423,9 @@ pub struct Settings {
     /// names a font file inside `config/emoji/`.
     #[serde(default)]
     pub emoji_font: Option<String>,
+    /// Independent text scale factor (`0.85..=1.50`), applied to all UI and message fonts.
+    #[serde(default = "default_font_scale")]
+    pub font_scale: f32,
     /// Windows and Linux: draw ZapFast's own title bar and window buttons
     /// instead of the desktop's. Off by default: on some Intel graphics
     /// drivers a frameless window shows a black band at the top and its
@@ -555,6 +558,10 @@ pub struct Settings {
     pub window_maximized: bool,
 }
 
+fn default_font_scale() -> f32 {
+    1.0
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -563,6 +570,7 @@ impl Default for Settings {
             messages_theme: false,
             font: FontChoice::System,
             emoji_font: None,
+            font_scale: 1.0,
             custom_titlebar: false,
             interface_language: None,
             custom_theme: None,

@@ -977,6 +977,11 @@ fn window_chrome(app: &App, ui: &mut egui::Ui) {
     if !fastframe_titlebar::enabled() {
         return;
     }
+    if cfg!(target_os = "windows") {
+        compact_windows_controls(app, ui);
+        fastframe_titlebar::resize(ui);
+        return;
+    }
     let palette = app.palette;
     let style = fastframe_titlebar::Style {
         // GNOME's round buttons carry the text colour on the hover surface;
@@ -1018,6 +1023,136 @@ fn window_chrome(app: &App, ui: &mut egui::Ui) {
         ));
     }
     fastframe_titlebar::resize(ui);
+}
+
+/// Ultra-compact 78px (`3 x 26px`) Windows caption pill (`— □ ×`) drawn over the top-right.
+fn compact_windows_controls(app: &App, ui: &mut egui::Ui) {
+    let ctx = ui.ctx();
+    let fullscreen = ctx.input(|input| input.viewport().fullscreen.unwrap_or(false));
+    if fullscreen {
+        return;
+    }
+    let screen = ctx.content_rect();
+    const BTN_W: f32 = 26.0;
+    const BTN_H: f32 = 28.0;
+    const TOTAL_W: f32 = BTN_W * 3.0;
+    let origin = egui::pos2(
+        screen.right() - 8.0 - TOTAL_W,
+        screen.top() + (theme::TOP_BAR_HEIGHT - BTN_H) * 0.5,
+    );
+    let palette = app.palette;
+    let maximized = ctx.input(|input| input.viewport().maximized.unwrap_or(false));
+    let pill_fill = if palette.vibrant() {
+        palette.vibrant_pill(palette.window)
+    } else {
+        palette.surface
+    };
+
+    let area = egui::Area::new(egui::Id::unique("zapfast-compact-titlebar"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(origin)
+        .show(ctx, |ui| {
+            let (rect, _) =
+                ui.allocate_exact_size(egui::vec2(TOTAL_W, BTN_H), egui::Sense::hover());
+            let radius = BTN_H * 0.5;
+            ui.painter().rect(
+                rect,
+                radius,
+                pill_fill,
+                egui::Stroke::new(1.0, palette.outline),
+                egui::StrokeKind::Inside,
+            );
+            let labels = [
+                crate::i18n::gettext(app.locale, "Minimize"),
+                if maximized {
+                    crate::i18n::gettext(app.locale, "Restore")
+                } else {
+                    crate::i18n::gettext(app.locale, "Maximize")
+                },
+                crate::i18n::gettext(app.locale, "Close"),
+            ];
+            for (index, label) in labels.iter().enumerate() {
+                let btn_rect = egui::Rect::from_min_size(
+                    egui::pos2(rect.left() + index as f32 * BTN_W, rect.top()),
+                    egui::vec2(BTN_W, BTN_H),
+                );
+                let resp = ui.interact(
+                    btn_rect,
+                    ui.id().with(("compact_caption", index)),
+                    egui::Sense::click(),
+                );
+                resp.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_ref())
+                });
+                if resp.hovered() {
+                    let hover_fill = if index == 2 {
+                        palette.danger.gamma_multiply(0.28)
+                    } else {
+                        palette.surface_hover
+                    };
+                    let corner = match index {
+                        0 => egui::CornerRadius {
+                            nw: radius as u8,
+                            sw: radius as u8,
+                            ne: 0,
+                            se: 0,
+                        },
+                        2 => egui::CornerRadius {
+                            ne: radius as u8,
+                            se: radius as u8,
+                            nw: 0,
+                            sw: 0,
+                        },
+                        _ => egui::CornerRadius::ZERO,
+                    };
+                    ui.painter().rect_filled(btn_rect, corner, hover_fill);
+                }
+                let icon_color = if index == 2 && resp.hovered() {
+                    palette.danger
+                } else {
+                    palette.secondary
+                };
+                let stroke = egui::Stroke::new(1.25, icon_color);
+                let c = btn_rect.center();
+                match index {
+                    0 => {
+                        ui.painter().line_segment(
+                            [egui::pos2(c.x - 4.5, c.y), egui::pos2(c.x + 4.5, c.y)],
+                            stroke,
+                        );
+                    }
+                    1 => {
+                        let box_rect = egui::Rect::from_center_size(c, egui::vec2(8.5, 8.5));
+                        ui.painter()
+                            .rect_stroke(box_rect, 1.0, stroke, egui::StrokeKind::Inside);
+                    }
+                    _ => {
+                        ui.painter().line_segment(
+                            [
+                                egui::pos2(c.x - 4.0, c.y - 4.0),
+                                egui::pos2(c.x + 4.0, c.y + 4.0),
+                            ],
+                            stroke,
+                        );
+                        ui.painter().line_segment(
+                            [
+                                egui::pos2(c.x + 4.0, c.y - 4.0),
+                                egui::pos2(c.x - 4.0, c.y + 4.0),
+                            ],
+                            stroke,
+                        );
+                    }
+                }
+                if resp.clicked() {
+                    match index {
+                        0 => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
+                        1 => ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized)),
+                        _ => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                    }
+                }
+            }
+        });
+    ctx.move_to_top(area.response.layer_id);
 }
 
 #[cfg(test)]

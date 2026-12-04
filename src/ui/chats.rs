@@ -578,6 +578,23 @@ fn macos_header(app: &mut App, ui: &mut egui::Ui) {
         });
 }
 
+/// Maps a labelled media summary to a compact chat-list icon (media attachments only).
+fn preview_media_icon(summary: &str) -> Option<Icon> {
+    let prefix = summary
+        .split_once(": ")
+        .map(|(head, _)| head)
+        .or_else(|| summary.split_once(" (").map(|(head, _)| head))
+        .unwrap_or(summary);
+    match prefix {
+        "Photo" | "View once photo" => Some(Icon::Image),
+        "Video" | "Video message" | "GIF" | "View once video" => Some(Icon::Video),
+        "Voice message" | "Audio" | "View once voice message" => Some(Icon::Mic),
+        "Document" => Some(Icon::FileText),
+        "Sticker" | "Sticker pack" => Some(Icon::Sticker),
+        _ => None,
+    }
+}
+
 /// Stable main-list row id used by interaction tests.
 pub fn chat_row_id(chat: &str) -> egui::Id {
     egui::Id::unique(("chat-row", chat))
@@ -1728,6 +1745,16 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
                 let width = sender.size().x;
                 sender.paint(ui, pos2(x, line_y), preview_color);
                 x += width;
+            }
+            if last.labelled
+                && let Some(media_icon) = preview_media_icon(&last.summary)
+            {
+                let icon_rect =
+                    Rect::from_center_size(pos2(x + 7.0, line_y + 8.0), Vec2::splat(14.0));
+                media_icon
+                    .image(preview_color, 14.0)
+                    .paint_at(ui, icon_rect);
+                x += 18.0;
             }
             // The row runs the message's lines together, as WhatsApp and
             // Telegram do, so a short first line reads on to an ellipsis

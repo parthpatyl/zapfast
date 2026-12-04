@@ -240,14 +240,17 @@ impl Palette {
     /// Mac). [`Palette::bubble_out`] is the top, the lighter end, against
     /// which the text on the bubble is checked. `None` elsewhere.
     pub fn bubble_out_gradient(&self) -> Option<(Color32, Color32)> {
-        (self.bubbles == BubbleStyle::Messages).then(|| {
-            let [_, bottom] = if self.dark {
-                MESSAGES_BLUE_DARK
-            } else {
-                MESSAGES_BLUE_LIGHT
-            };
-            (self.bubble_out, bottom)
-        })
+        (self.bubbles == BubbleStyle::Messages
+            && (self.bubble_out == MESSAGES_BLUE_DARK[0]
+                || self.bubble_out == MESSAGES_BLUE_LIGHT[0]))
+            .then(|| {
+                let [_, bottom] = if self.dark {
+                    MESSAGES_BLUE_DARK
+                } else {
+                    MESSAGES_BLUE_LIGHT
+                };
+                (self.bubble_out, bottom)
+            })
     }
 
     /// Whether this is the Messages theme's glass: a frosted header, glass
@@ -535,6 +538,9 @@ impl fastframe_theme::Palette for Palette {
                 self.read = self.accent;
             }
         }
+        if self.window.a() < 255 || self.panel.a() < 255 || self.surface.a() < 255 {
+            self.bubbles = BubbleStyle::Messages;
+        }
         if given.contains("panel") && !given.contains("overlay") {
             self.overlay = self.panel;
         }
@@ -634,27 +640,48 @@ pub const FOCUS_STROKE_WIDTH: f32 = 1.0;
 pub const ROW_HEIGHT: f32 = 68.0;
 pub const TOP_BAR_HEIGHT: f32 = 60.0;
 
+static FONT_SCALE: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(1.0_f32.to_bits());
+
+/// Sets the global text scale (`0.85..=1.50`) used by all font helpers.
+pub fn set_font_scale(scale: f32) {
+    let clamped = scale.clamp(0.85, 1.50);
+    FONT_SCALE.store(clamped.to_bits(), std::sync::atomic::Ordering::Release);
+}
+
+fn font_scale() -> f32 {
+    if cfg!(test) {
+        1.0
+    } else {
+        f32::from_bits(FONT_SCALE.load(std::sync::atomic::Ordering::Acquire))
+    }
+}
+
+fn scaled(size: f32) -> f32 {
+    (size * font_scale() * 2.0).round() / 2.0
+}
+
 pub fn regular(size: f32) -> egui::FontId {
-    fastframe_fonts::Weight::Regular.font_id(size)
+    fastframe_fonts::Weight::Regular.font_id(scaled(size))
 }
 
 pub fn medium(size: f32) -> egui::FontId {
-    fastframe_fonts::Weight::Medium.font_id(size)
+    fastframe_fonts::Weight::Medium.font_id(scaled(size))
 }
 
 pub fn semibold(size: f32) -> egui::FontId {
-    fastframe_fonts::Weight::SemiBold.font_id(size)
+    fastframe_fonts::Weight::SemiBold.font_id(scaled(size))
 }
 
 pub fn bold(size: f32) -> egui::FontId {
-    fastframe_fonts::Weight::Bold.font_id(size)
+    fastframe_fonts::Weight::Bold.font_id(scaled(size))
 }
 
 /// The face for counting timers (recording, playback positions): Inter at
 /// `weight`, whose figures are all one width, so a timer does not shift as
 /// it counts. San Francisco and Segoe UI draw proportional figures.
 pub fn tabular(weight: fastframe_fonts::Weight, size: f32) -> egui::FontId {
-    egui::FontId::new(size, tabular_family(weight))
+    egui::FontId::new(scaled(size), tabular_family(weight))
 }
 
 fn tabular_family(weight: fastframe_fonts::Weight) -> egui::FontFamily {
@@ -1569,6 +1596,18 @@ pub fn caption_footprint(ctx: &egui::Context) -> fastframe_titlebar::Footprint {
     }
     if cfg!(target_os = "macos") {
         return fastframe_titlebar::Footprint::default();
+    }
+    if cfg!(target_os = "windows") && fastframe_titlebar::enabled() {
+        let fullscreen = ctx.input(|input| input.viewport().fullscreen.unwrap_or(false));
+        return if fullscreen {
+            fastframe_titlebar::Footprint::default()
+        } else {
+            fastframe_titlebar::Footprint {
+                left: 0.0,
+                right: 86.0,
+                height: TOP_BAR_HEIGHT,
+            }
+        };
     }
     fastframe_titlebar::footprint(ctx, TOP_BAR_HEIGHT)
 }

@@ -360,6 +360,65 @@ fn sections(app: &App) -> Vec<Section> {
         font_picker,
     );
     appearance.row(
+        translated(locale, "Font size"),
+        translated(
+            locale,
+            "Scales all text across chats and menus independently of window zoom.",
+        ),
+        move |ui, app| {
+            let mut scale = app.settings.font_scale;
+            if theme::icon_button(
+                ui,
+                Icon::Minus,
+                16.0,
+                palette.secondary,
+                palette.text,
+                &crate::i18n::gettext(app.locale, "Smaller text"),
+            )
+            .clicked()
+            {
+                app.actions.push(Action::SetFontScale(scale - 0.05));
+            }
+            let slider = egui::Slider::new(&mut scale, 0.85..=1.50)
+                .step_by(0.05)
+                .show_value(false)
+                .trailing_fill(true);
+            if ui.add_sized([110.0, 20.0], slider).changed() {
+                app.actions.push(Action::SetFontScale(scale));
+            }
+            if theme::icon_button(
+                ui,
+                Icon::Plus,
+                16.0,
+                palette.secondary,
+                palette.text,
+                &crate::i18n::gettext(app.locale, "Larger text"),
+            )
+            .clicked()
+            {
+                app.actions.push(Action::SetFontScale(scale + 0.05));
+            }
+            theme::text(
+                ui,
+                format!("{:.0}%", app.settings.font_scale * 100.0),
+                theme::medium(13.5),
+                palette.text,
+            );
+            if (app.settings.font_scale - 1.0).abs() > 0.01
+                && theme::soft_button(
+                    ui,
+                    &palette,
+                    None,
+                    &crate::i18n::gettext(app.locale, "Reset"),
+                    false,
+                )
+                .clicked()
+            {
+                app.actions.push(Action::SetFontScale(1.0));
+            }
+        },
+    );
+    appearance.row(
         translated(locale, "Emoji pack"),
         translated(
             locale,

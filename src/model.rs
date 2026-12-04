@@ -3323,6 +3323,8 @@ pub enum Action {
     SetTheme(crate::settings::ThemeChoice),
     /// Draws the interface in the platform's font or in the bundled Inter.
     SetFont(crate::settings::FontChoice),
+    /// Adjusts the global text size multiplier (`0.85..=1.50`).
+    SetFontScale(f32),
     /// Chooses the colour emoji font (`None` = system, `Some("noto")` = bundled,
     /// or a filename inside `config/emoji/`). Takes effect on restart.
     SetEmojiFont(Option<String>),

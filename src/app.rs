@@ -2781,6 +2781,7 @@ impl App {
         crate::emoji::configure(&self.dirs.emoji_dir(), self.settings.emoji_font.as_deref());
         ctx.add_plugin(crate::emoji::plugin());
         crate::theme::set_font(ctx, self.settings.font);
+        crate::theme::set_font_scale(self.settings.font_scale);
         crate::theme::install(ctx);
         // Zoom stays in the settings, so egui must not change it behind the
         // app's back: the shortcuts below go through `Action::ZoomBy`.
@@ -9702,6 +9703,15 @@ impl App {
                 self.mark_settings_dirty();
                 crate::theme::set_font(ctx, choice);
                 ctx.request_repaint();
+            }
+            Action::SetFontScale(scale) => {
+                let clamped = (scale.clamp(0.85, 1.50) * 20.0).round() / 20.0;
+                if (self.settings.font_scale - clamped).abs() > f32::EPSILON {
+                    self.settings.font_scale = clamped;
+                    self.mark_settings_dirty();
+                    crate::theme::set_font_scale(clamped);
+                    ctx.request_repaint();
+                }
             }
             Action::SetEmojiFont(choice) => {
                 self.settings.emoji_font = choice;
