@@ -83,10 +83,11 @@ mod platform {
     use windows::Win32::UI::Controls::MARGINS;
     use windows::core::BOOL;
 
-    /// Windows 11 22H2 and later; earlier versions refuse Mica in `apply`,
-    /// and the window stays opaque.
+    /// Keep the Windows HWND opaque so DWM Mica + OpenGL swapchain does not
+    /// flicker on OLED/VRR displays; in-app frosted glass (`ui::glass`) still
+    /// renders over chats and headers.
     pub fn may_show_through() -> bool {
-        true
+        false
     }
 
     /// The window last given a backdrop, whether it was dark, and whether

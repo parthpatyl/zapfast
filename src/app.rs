@@ -2247,14 +2247,13 @@ impl App {
     /// wallpaper preview alike.
     pub fn wallpaper(&self) -> crate::wallpaper::Look {
         let mut color = self.settings.wallpaper_background(&self.palette);
-        if self.palette.vibrant() {
+        if self.palette.vibrant() && crate::backdrop::active() {
             color = self.palette.vibrant_chat(color);
         }
         crate::wallpaper::Look {
             color,
-            // Messages draws its conversations on a plain background.
-            doodles: self.settings.show_wallpaper
-                && self.palette.bubbles != crate::theme::BubbleStyle::Messages,
+            // Doodles stay visible whenever the window itself is opaque.
+            doodles: self.settings.show_wallpaper && !crate::backdrop::active(),
             image: self
                 .account()
                 .settings
