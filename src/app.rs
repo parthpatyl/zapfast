@@ -2778,6 +2778,7 @@ impl App {
         ));
         // Colour emoji in labels, menus, tooltips and text fields; message
         // bodies paint their own over placeholders, which it leaves alone.
+        crate::emoji::configure(&self.dirs.emoji_dir(), self.settings.emoji_font.as_deref());
         ctx.add_plugin(crate::emoji::plugin());
         crate::theme::set_font(ctx, self.settings.font);
         crate::theme::install(ctx);
@@ -9701,6 +9702,18 @@ impl App {
                 self.mark_settings_dirty();
                 crate::theme::set_font(ctx, choice);
                 ctx.request_repaint();
+            }
+            Action::SetEmojiFont(choice) => {
+                self.settings.emoji_font = choice;
+                self.mark_settings_dirty();
+            }
+            Action::OpenEmojiFolder => {
+                let directory = self.dirs.emoji_dir();
+                std::thread::spawn(move || {
+                    if std::fs::create_dir_all(&directory).is_ok() {
+                        let _ = open::that(directory);
+                    }
+                });
             }
             Action::SetCustomTitlebar(custom) => {
                 if self.settings.custom_titlebar != custom {

@@ -95,6 +95,30 @@ impl AppDirs {
         self.config.join("accounts.json")
     }
 
+    /// Directory holding user-installed colour emoji font files (`.ttf`, `.ttc`, `.otf`).
+    pub fn emoji_dir(&self) -> PathBuf {
+        self.config.join("emoji")
+    }
+
+    /// Sorted filenames of colour emoji fonts installed in [`Self::emoji_dir`].
+    pub fn emoji_fonts(&self) -> Vec<String> {
+        let Ok(entries) = std::fs::read_dir(self.emoji_dir()) else {
+            return Vec::new();
+        };
+        let mut fonts: Vec<String> = entries
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+            .filter_map(|entry| {
+                let name = entry.file_name().into_string().ok()?;
+                let lower = name.to_ascii_lowercase();
+                (lower.ends_with(".ttf") || lower.ends_with(".ttc") || lower.ends_with(".otf"))
+                    .then_some(name)
+            })
+            .collect();
+        fonts.sort_by_key(|name| name.to_ascii_lowercase());
+        fonts
+    }
+
     pub fn account(&self, id: &AccountId) -> AccountDirs {
         assert!(
             AccountId::is_safe(id.as_str()),

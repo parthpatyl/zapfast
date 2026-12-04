@@ -418,6 +418,11 @@ pub struct Settings {
     pub(crate) messages_theme: bool,
     /// The interface's typeface.
     pub font: FontChoice,
+    /// Colour emoji pack: `None` uses the OS font with Noto fallback,
+    /// `Some("noto")` forces bundled Noto Color Emoji, and any other value
+    /// names a font file inside `config/emoji/`.
+    #[serde(default)]
+    pub emoji_font: Option<String>,
     /// Windows and Linux: draw ZapFast's own title bar and window buttons
     /// instead of the desktop's. Off by default: on some Intel graphics
     /// drivers a frameless window shows a black band at the top and its
@@ -557,6 +562,7 @@ impl Default for Settings {
             theme: ThemeChoice::System,
             messages_theme: false,
             font: FontChoice::System,
+            emoji_font: None,
             custom_titlebar: false,
             interface_language: None,
             custom_theme: None,

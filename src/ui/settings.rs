@@ -360,6 +360,14 @@ fn sections(app: &App) -> Vec<Section> {
         font_picker,
     );
     appearance.row(
+        translated(locale, "Emoji pack"),
+        translated(
+            locale,
+            "Place .ttf or .ttc colour emoji fonts in the emoji folder. Restart ZapFast after changing.",
+        ),
+        emoji_picker,
+    );
+    appearance.row(
         translated(locale, "Wallpaper"),
         Text::default(),
         move |ui, app| {
@@ -1204,6 +1212,53 @@ fn font_picker(ui: &mut egui::Ui, app: &mut App) {
             }
         });
     theme::reveal_focus(&response.response);
+}
+
+/// The colour emoji pack menu and the button that opens the emoji folder.
+fn emoji_picker(ui: &mut egui::Ui, app: &mut App) {
+    let palette = app.palette;
+    let selected = app.settings.emoji_font.as_deref();
+    let label = match selected {
+        None => crate::i18n::gettext(app.locale, "System").into_owned(),
+        Some("noto") => "Noto Color Emoji".to_owned(),
+        Some(name) => name.to_owned(),
+    };
+    let installed = app.dirs.emoji_fonts();
+    ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+        let response = egui::ComboBox::from_id_salt("emoji_pack")
+            .selected_text(label)
+            .width(200.0_f32.min(ui.available_width()))
+            .show_ui(ui, |ui| {
+                let sys_label = crate::i18n::gettext(app.locale, "System");
+                if theme_option(ui, &palette, &sys_label, selected.is_none()) {
+                    app.actions.push(Action::SetEmojiFont(None));
+                }
+                if theme_option(ui, &palette, "Noto Color Emoji", selected == Some("noto")) {
+                    app.actions
+                        .push(Action::SetEmojiFont(Some("noto".to_owned())));
+                }
+                if !installed.is_empty() {
+                    ui.separator();
+                }
+                for filename in installed {
+                    if theme_option(ui, &palette, &filename, selected == Some(filename.as_str())) {
+                        app.actions.push(Action::SetEmojiFont(Some(filename)));
+                    }
+                }
+            });
+        theme::reveal_focus(&response.response);
+        if theme::soft_button(
+            ui,
+            &palette,
+            Some(Icon::ExternalLink),
+            &crate::i18n::gettext(app.locale, "Open emoji folder"),
+            false,
+        )
+        .clicked()
+        {
+            app.actions.push(Action::OpenEmojiFolder);
+        }
+    });
 }
 
 fn language_picker(ui: &mut egui::Ui, app: &mut App) {

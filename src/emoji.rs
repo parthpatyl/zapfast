@@ -42,11 +42,77 @@ pub fn lookup(text: &str) -> Option<&'static emojis::Emoji> {
     emojis::get(text).filter(|emoji| offered(emoji))
 }
 
+static CONFIGURED: std::sync::Mutex<Option<(std::path::PathBuf, Option<String>)>> =
+    std::sync::Mutex::new(None);
+
+/// Records the emoji pack choice before [`setup`] initializes `fastframe_emoji`.
+/// Has no effect after the first emoji call in the process.
+pub fn configure(emoji_dir: &std::path::Path, choice: Option<&str>) {
+    let mut guard = CONFIGURED
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    *guard = Some((emoji_dir.to_path_buf(), choice.map(str::to_owned)));
+}
+
+fn is_safe_font_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.contains(['/', '\\', '\0'])
+        && name != "."
+        && name != ".."
+        && std::path::Path::new(name).file_name() == Some(std::ffi::OsStr::new(name))
+}
+
+fn resolve_setup(
+    emoji_dir: Option<&std::path::Path>,
+    choice: Option<&str>,
+) -> (bool, &'static [u8]) {
+    let Some(choice) = choice.filter(|value| !value.is_empty()) else {
+        return (true, BUNDLED);
+    };
+    if choice.eq_ignore_ascii_case("noto") {
+        return (false, BUNDLED);
+    }
+    if !is_safe_font_name(choice) {
+        log::warn!("Ignoring invalid emoji font name: {choice:?}");
+        return (true, BUNDLED);
+    }
+    let Some(dir) = emoji_dir else {
+        return (true, BUNDLED);
+    };
+    let path = dir.join(choice);
+    match std::fs::read(&path) {
+        Ok(bytes) if !bytes.is_empty() => {
+            let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+            (false, leaked)
+        }
+        Ok(_) => {
+            log::warn!("Custom emoji font is empty: {}", path.display());
+            (true, BUNDLED)
+        }
+        Err(error) => {
+            log::warn!(
+                "Could not read custom emoji font {}: {error}",
+                path.display()
+            );
+            (true, BUNDLED)
+        }
+    }
+}
+
 fn setup() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
+        let configured = CONFIGURED
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .take();
+        let (system, font_bytes) = match configured {
+            Some((dir, choice)) => resolve_setup(Some(&dir), choice.as_deref()),
+            None => (true, BUNDLED),
+        };
         fastframe_emoji::EmojiSetup::default()
-            .bundled(BUNDLED)
+            .system(system)
+            .bundled(font_bytes)
             .synchronous(cfg!(any(test, feature = "demo")))
             .install();
     });
@@ -214,5 +280,36 @@ mod tests {
         assert_eq!(only_emoji("😂"), Some(1));
         assert_eq!(only_emoji("😂 🙏"), Some(2));
         assert_eq!(only_emoji("ok 😂"), None);
+    }
+
+    #[test]
+    fn custom_emoji_font_names_reject_traversal() {
+        assert!(is_safe_font_name("AppleColorEmoji.ttf"));
+        assert!(!is_safe_font_name(""));
+        assert!(!is_safe_font_name(".."));
+        assert!(!is_safe_font_name("../AppleColorEmoji.ttf"));
+        assert!(!is_safe_font_name("sub\\font.ttf"));
+    }
+
+    #[test]
+    fn resolve_setup_handles_system_noto_and_missing_files() {
+        let (sys, bytes) = resolve_setup(None, None);
+        assert!(sys);
+        assert_eq!(bytes.len(), BUNDLED.len());
+
+        let (sys, bytes) = resolve_setup(None, Some("noto"));
+        assert!(!sys);
+        assert_eq!(bytes.len(), BUNDLED.len());
+
+        let dir = tempfile::tempdir().unwrap();
+        let (sys, bytes) = resolve_setup(Some(dir.path()), Some("missing.ttf"));
+        assert!(sys);
+        assert_eq!(bytes.len(), BUNDLED.len());
+
+        let custom = dir.path().join("custom.ttf");
+        std::fs::write(&custom, b"FAKEFONT").unwrap();
+        let (sys, bytes) = resolve_setup(Some(dir.path()), Some("custom.ttf"));
+        assert!(!sys);
+        assert_eq!(bytes, b"FAKEFONT");
     }
 }
