@@ -965,12 +965,13 @@ pub fn register_windows_shell_identity(icons_dir: &std::path::Path, choice: Opti
 mod windows_shell {
     use std::path::{Path, PathBuf};
 
+    use windows::Win32::Foundation::PROPERTYKEY;
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
     use windows::Win32::System::Com::{
         CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
         CoUninitialize, IPersistFile,
     };
-    use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, PROPERTYKEY};
+    use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
     use windows::Win32::UI::Shell::{
         IShellLinkW, SetCurrentProcessExplicitAppUserModelID, ShellLink,
     };

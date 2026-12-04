@@ -9735,7 +9735,7 @@ impl App {
                     &self.dirs.icons_dir(),
                     choice.as_deref(),
                 );
-                ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(Arc::new(
+                ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(std::sync::Arc::new(
                     crate::util::app_icon_data(),
                 ))));
                 if let Some(tray) = &mut self.tray {

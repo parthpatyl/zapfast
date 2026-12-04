@@ -1078,7 +1078,7 @@ fn compact_windows_controls(app: &App, ui: &mut egui::Ui) {
                 );
                 let resp = ui.interact(
                     btn_rect,
-                    ui.id().with(("compact_caption", index)),
+                    ui.scope_id().with(("compact_caption", index)),
                     egui::Sense::click(),
                 );
                 resp.widget_info(|| {
