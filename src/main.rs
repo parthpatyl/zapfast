@@ -483,6 +483,12 @@ fn run() -> eframe::Result<()> {
             }
             #[cfg(not(target_os = "linux"))]
             drop(activation);
+            lease.peek(|app| {
+                zapfast::util::configure_app_icon(
+                    &app.dirs.icons_dir(),
+                    app.settings.app_icon.as_deref(),
+                );
+            });
             eframe::run_native(
                 "ZapFast",
                 native_options(demo_persistence.clone(), geometry, transparent),

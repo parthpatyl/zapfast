@@ -578,19 +578,23 @@ fn macos_header(app: &mut App, ui: &mut egui::Ui) {
         });
 }
 
-/// Maps a labelled media summary to a compact chat-list icon (media attachments only).
-fn preview_media_icon(summary: &str) -> Option<Icon> {
+/// Maps a labelled media or call summary to a compact chat-list icon and optional colour override.
+fn preview_icon(summary: &str, danger: egui::Color32) -> Option<(Icon, Option<egui::Color32>)> {
     let prefix = summary
         .split_once(": ")
         .map(|(head, _)| head)
         .or_else(|| summary.split_once(" (").map(|(head, _)| head))
         .unwrap_or(summary);
     match prefix {
-        "Photo" | "View once photo" => Some(Icon::Image),
-        "Video" | "Video message" | "GIF" | "View once video" => Some(Icon::Video),
-        "Voice message" | "Audio" | "View once voice message" => Some(Icon::Mic),
-        "Document" => Some(Icon::FileText),
-        "Sticker" | "Sticker pack" => Some(Icon::Sticker),
+        "Photo" | "View once photo" => Some((Icon::Image, None)),
+        "Video" | "Video message" | "GIF" | "View once video" => Some((Icon::Video, None)),
+        "Voice message" | "Audio" | "View once voice message" => Some((Icon::Mic, None)),
+        "Document" => Some((Icon::FileText, None)),
+        "Sticker" | "Sticker pack" => Some((Icon::Sticker, None)),
+        "Missed voice call" => Some((Icon::PhoneMissed, Some(danger))),
+        "Missed video call" => Some((Icon::Video, Some(danger))),
+        "Voice call" => Some((Icon::Phone, None)),
+        "Video call" => Some((Icon::Video, None)),
         _ => None,
     }
 }
@@ -1747,12 +1751,11 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
                 x += width;
             }
             if last.labelled
-                && let Some(media_icon) = preview_media_icon(&last.summary)
+                && let Some((icon, tint)) = preview_icon(&last.summary, palette.danger)
             {
                 let icon_rect =
                     Rect::from_center_size(pos2(x + 7.0, line_y + 8.0), Vec2::splat(14.0));
-                media_icon
-                    .image(preview_color, 14.0)
+                icon.image(tint.unwrap_or(preview_color), 14.0)
                     .paint_at(ui, icon_rect);
                 x += 18.0;
             }

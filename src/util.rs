@@ -893,8 +893,45 @@ const MARK: &[u8] = include_bytes!("../packaging/icons/zapfast.svg");
 const SMALL_MARK: &[u8] = include_bytes!("../packaging/icons/zapfast-small.svg");
 const SMALL_BELOW: usize = 40;
 
-/// Rasterizes the logo to straight-alpha RGBA.
+static CUSTOM_APP_ICON: std::sync::Mutex<Option<image::RgbaImage>> = std::sync::Mutex::new(None);
+
+/// Loads a user-selected personal app icon from `icons_dir/choice` (`.png`, `.webp`, `.jpg`).
+pub fn configure_app_icon(icons_dir: &std::path::Path, choice: Option<&str>) {
+    let loaded = choice
+        .filter(|name| {
+            !name.is_empty()
+                && !name.contains(['/', '\\', '\0'])
+                && *name != "."
+                && *name != ".."
+                && std::path::Path::new(name).file_name() == Some(std::ffi::OsStr::new(name))
+        })
+        .and_then(|name| {
+            let path = icons_dir.join(name);
+            let bytes = std::fs::read(&path).ok()?;
+            image::load_from_memory(&bytes)
+                .ok()
+                .map(|img| img.to_rgba8())
+        });
+    let mut guard = CUSTOM_APP_ICON
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    *guard = loaded;
+}
+
+/// Rasterizes the logo (or the configured personal icon) to straight-alpha RGBA.
 pub fn app_icon_rgba(size: usize) -> Vec<u8> {
+    if let Some(custom) = CUSTOM_APP_ICON
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .as_ref()
+    {
+        let side = size.max(1) as u32;
+        if custom.width() == side && custom.height() == side {
+            return custom.as_raw().clone();
+        }
+        return image::imageops::resize(custom, side, side, image::imageops::FilterType::Lanczos3)
+            .into_raw();
+    }
     let mark = if size < SMALL_BELOW { SMALL_MARK } else { MARK };
     match render_mark(mark, size) {
         Some(rgba) => rgba,

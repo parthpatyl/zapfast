@@ -415,13 +415,16 @@ fn glass_button(palette: &Palette, button: Rect) -> egui::Shape {
 /// thickened where they sit, with a faint edge, as Messages floats them.
 fn glass(palette: &Palette, rect: Rect, radius: f32) -> egui::Shape {
     let radius = CornerRadius::from(radius);
+    let inset = (rect.height() * 0.35).min(14.0);
     egui::Shape::Vec(vec![
         egui::Shape::rect_filled(rect, radius, palette.vibrant_pill(palette.chat)),
-        egui::Shape::rect_stroke(
-            rect,
-            radius,
-            Stroke::new(1.0, palette.text.gamma_multiply(0.08)),
-            egui::StrokeKind::Inside,
+        egui::Shape::rect_stroke(rect, radius, palette.glass_edge(), egui::StrokeKind::Inside),
+        egui::Shape::line_segment(
+            [
+                pos2(rect.left() + inset, rect.top() + 1.0),
+                pos2(rect.right() - inset, rect.top() + 1.0),
+            ],
+            Stroke::new(1.0, palette.text.gamma_multiply(0.22)),
         ),
     ])
 }

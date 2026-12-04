@@ -3330,6 +3330,10 @@ pub enum Action {
     SetEmojiFont(Option<String>),
     /// Opens the `config/emoji/` folder for custom emoji font files.
     OpenEmojiFolder,
+    /// Chooses a personal app icon from `config/icons/` (`None` = default ZapFast icon).
+    SetAppIcon(Option<String>),
+    /// Opens the `config/icons/` folder for personal app icons.
+    OpenIconsFolder,
     /// Windows and Linux: draws ZapFast's own title bar and window buttons
     /// (`true`) or the desktop's. Decorations are fixed when a window is
     /// made, so the window is replaced.

@@ -119,6 +119,33 @@ impl AppDirs {
         fonts
     }
 
+    /// Directory holding user-installed personal app icons (`.png`, `.webp`, `.jpg`).
+    pub fn icons_dir(&self) -> PathBuf {
+        self.config.join("icons")
+    }
+
+    /// Sorted filenames of personal app icons installed in [`Self::icons_dir`].
+    pub fn app_icons(&self) -> Vec<String> {
+        let Ok(entries) = std::fs::read_dir(self.icons_dir()) else {
+            return Vec::new();
+        };
+        let mut icons: Vec<String> = entries
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+            .filter_map(|entry| {
+                let name = entry.file_name().into_string().ok()?;
+                let lower = name.to_ascii_lowercase();
+                (lower.ends_with(".png")
+                    || lower.ends_with(".webp")
+                    || lower.ends_with(".jpg")
+                    || lower.ends_with(".jpeg"))
+                .then_some(name)
+            })
+            .collect();
+        icons.sort_by_key(|name| name.to_ascii_lowercase());
+        icons
+    }
+
     pub fn account(&self, id: &AccountId) -> AccountDirs {
         assert!(
             AccountId::is_safe(id.as_str()),

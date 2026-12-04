@@ -427,6 +427,14 @@ fn sections(app: &App) -> Vec<Section> {
         emoji_picker,
     );
     appearance.row(
+        translated(locale, "App icon"),
+        translated(
+            locale,
+            "Place .png, .webp, or .jpg icons in the icons folder. Restart ZapFast to update the taskbar icon.",
+        ),
+        app_icon_picker,
+    );
+    appearance.row(
         translated(locale, "Wallpaper"),
         Text::default(),
         move |ui, app| {
@@ -1316,6 +1324,48 @@ fn emoji_picker(ui: &mut egui::Ui, app: &mut App) {
         .clicked()
         {
             app.actions.push(Action::OpenEmojiFolder);
+        }
+    });
+}
+
+/// Personal app icon menu and the button that opens the icons folder.
+fn app_icon_picker(ui: &mut egui::Ui, app: &mut App) {
+    let palette = app.palette;
+    let selected = app.settings.app_icon.as_deref();
+    let label = match selected {
+        None => crate::i18n::gettext(app.locale, "Default").into_owned(),
+        Some(name) => name.to_owned(),
+    };
+    let installed = app.dirs.app_icons();
+    ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+        let response = egui::ComboBox::from_id_salt("personal_app_icon")
+            .selected_text(label)
+            .width(200.0_f32.min(ui.available_width()))
+            .show_ui(ui, |ui| {
+                let default_label = crate::i18n::gettext(app.locale, "Default");
+                if theme_option(ui, &palette, &default_label, selected.is_none()) {
+                    app.actions.push(Action::SetAppIcon(None));
+                }
+                if !installed.is_empty() {
+                    ui.separator();
+                }
+                for filename in installed {
+                    if theme_option(ui, &palette, &filename, selected == Some(filename.as_str())) {
+                        app.actions.push(Action::SetAppIcon(Some(filename)));
+                    }
+                }
+            });
+        theme::reveal_focus(&response.response);
+        if theme::soft_button(
+            ui,
+            &palette,
+            Some(Icon::ExternalLink),
+            &crate::i18n::gettext(app.locale, "Open icons folder"),
+            false,
+        )
+        .clicked()
+        {
+            app.actions.push(Action::OpenIconsFolder);
         }
     });
 }

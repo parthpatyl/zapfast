@@ -9724,6 +9724,19 @@ impl App {
                     }
                 });
             }
+            Action::SetAppIcon(choice) => {
+                self.settings.app_icon = choice.clone();
+                self.mark_settings_dirty();
+                crate::util::configure_app_icon(&self.dirs.icons_dir(), choice.as_deref());
+            }
+            Action::OpenIconsFolder => {
+                let directory = self.dirs.icons_dir();
+                std::thread::spawn(move || {
+                    if std::fs::create_dir_all(&directory).is_ok() {
+                        let _ = open::that(directory);
+                    }
+                });
+            }
             Action::SetCustomTitlebar(custom) => {
                 if self.settings.custom_titlebar != custom {
                     self.settings.custom_titlebar = custom;

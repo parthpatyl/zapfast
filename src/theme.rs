@@ -334,9 +334,9 @@ impl Palette {
         self.vibrant_pill(self.chat)
     }
 
-    /// The faint edge around glass.
+    /// The crisp specular edge around glass.
     pub fn glass_edge(&self) -> Stroke {
-        Stroke::new(1.0, self.text.gamma_multiply(0.08))
+        Stroke::new(1.0, self.text.gamma_multiply(0.15))
     }
 
     /// The palette for a message bubble's contents. Secondary and dim text,
