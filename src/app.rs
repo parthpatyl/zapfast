@@ -9738,8 +9738,8 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(std::sync::Arc::new(
                     crate::util::app_icon_data(),
                 ))));
+                let count = self.unread_chat_count_everywhere();
                 if let Some(tray) = &mut self.tray {
-                    let count = self.unread_chat_count_everywhere();
                     let (icon, template) = crate::util::tray_icons(count);
                     tray.set_icon(icon, Some(template));
                 }
