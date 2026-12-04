@@ -4755,6 +4755,7 @@ fn typing_bubble(ui: &mut egui::Ui, view: &View<'_>, typers: &[(String, String, 
             ui.add_space(2.0);
         }
         let backdrop = ui.painter().add(egui::Shape::Noop);
+        let glass_edge = ui.painter().add(egui::Shape::Noop);
         let rect = Frame::new()
             .inner_margin(Margin::symmetric(12, 9))
             .show(ui, |ui| {
@@ -4796,6 +4797,10 @@ fn typing_bubble(ui: &mut egui::Ui, view: &View<'_>, typers: &[(String, String, 
                 ui.clip_rect().y_range(),
             ),
         );
+        if let Some(edge) = widgets::bubble_glass_outline(&palette, rect, Some(widgets::Side::Left))
+        {
+            ui.painter().set(glass_edge, edge);
+        }
     });
 }
 
@@ -5876,6 +5881,7 @@ fn bubble_frame(
     let early = previous.map(|rect| ui.interact(rect, bubble_id, Sense::CLICK));
     // Painted once the contents are measured, beneath them.
     let backdrop = ui.painter().add(egui::Shape::Noop);
+    let glass_edge = ui.painter().add(egui::Shape::Noop);
     let tail = (tailed && fill != Color32::TRANSPARENT).then_some(if own {
         widgets::Side::Right
     } else {
@@ -6031,6 +6037,9 @@ fn bubble_frame(
                 ui.clip_rect().y_range(),
             ),
         );
+        if let Some(edge) = widgets::bubble_glass_outline(&palette, inner.response.rect, tail) {
+            ui.painter().set(glass_edge, edge);
+        }
     }
     ui.ctx()
         .data_mut(|data| data.insert_temp(rect_id, inner.response.rect));

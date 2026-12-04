@@ -1505,6 +1505,22 @@ pub fn bubble_corners(tail: Option<Side>) -> CornerRadius {
 /// style draws for itself, and `screen` is the span of the view the bubble
 /// scrolls in, down which Messages shades your own balloons; WhatsApp's
 /// style ignores both.
+pub fn bubble_glass_outline(
+    palette: &Palette,
+    rect: Rect,
+    tail: Option<Side>,
+) -> Option<egui::Shape> {
+    (palette.bubbles == theme::BubbleStyle::Messages
+        && palette.vibrant()
+        && palette.bubble_out_gradient().is_none())
+    .then(|| {
+        egui::Shape::closed_line(
+            messages_balloon(rect, tail, MESSAGES_SCALE),
+            palette.glass_edge(),
+        )
+    })
+}
+
 pub fn bubble_shape(
     palette: &Palette,
     rect: Rect,
@@ -1528,14 +1544,7 @@ pub fn bubble_shape(
             _ => fill,
         };
         let outline = messages_balloon(rect, tail, MESSAGES_SCALE);
-        let mesh = egui::Shape::mesh(fill_outline(&outline, color, 1.0 / pixels_per_point));
-        if palette.vibrant() {
-            return egui::Shape::Vec(vec![
-                mesh,
-                egui::Shape::closed_line(outline, palette.glass_edge()),
-            ]);
-        }
-        return mesh;
+        return egui::Shape::mesh(fill_outline(&outline, color, 1.0 / pixels_per_point));
     }
     let corners = bubble_corners(tail);
     let shadow = palette.bubble_shadow();
